@@ -123,6 +123,11 @@ input[type=checkbox]{accent-color:var(--red);width:19px;height:19px;margin:0}
 .auth-logo{display:block;width:190px;max-width:86%;height:auto;box-sizing:content-box;background:#10264d;border-radius:10px;padding:10px 12px;margin:4px auto 23px}
 .auth-back{display:block;margin:0 0 12px auto}
 .auth-content form{display:grid;gap:13px}
+.real-auth{display:grid;gap:10px}
+.real-auth .auth-note{margin:0}
+.real-auth .auth-note:empty{display:none}
+#demo-access{display:block;margin:10px auto}
+.entry label{min-width:0}
 .auth-switch{margin-top:12px}
 .auth-note{color:#53647e;font-size:.875rem;margin-top:12px}
 .auth-notice{color:#0b7655;font-size:.9rem}

@@ -13,7 +13,7 @@ const icons = {
   book: '<path d="M12 5c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1zm0 0v14"/>'
 };
 const menu = [
-  ['inicio','Inicio','home'],['horarios','Horarios','calendar'],['tareas','Mis tareas','task'],
+  ['inicio','Inicio','home'],['horarios','Horarios','calendar'],['cursos','Mis cursos','book'],['tareas','Mis tareas','task'],
   ['temporizador','Temporizador','timer'],['objetivos','Objetivos','goal'],
   ['estadisticas','Estadísticas','chart'],['perfil','Mi perfil','user']
 ];
@@ -21,10 +21,10 @@ const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true">' + icons[name
 const tile = (name, tone = '') => '<span class="tile ' + tone + '">' + icon(name) + '</span>';
 const navLink = ([page,label,name]) => '<a class="nav-link" href="#' + page + '">' + icon(name) + '<span>' + label + '</span></a>';
 $('#menu').innerHTML = menu.map(navLink).join('');
-$('#mobile-menu').innerHTML = [menu[0],menu[1],menu[4],['perfil','Perfil','user']].map(navLink).join('');
+$('#mobile-menu').innerHTML = [menu[0],menu[1],['cursos','Cursos','book'],['perfil','Perfil','user']].map(navLink).join('');
 for (const element of document.querySelectorAll('[data-icon]')) element.innerHTML = icon(element.dataset.icon);
 $('#shortcuts').innerHTML = [
-  [menu[1],''],[menu[2],'mint'],[menu[3],'rose'],[menu[5],'amber']
+  [menu[2],''],[menu[3],'mint'],[menu[4],'rose'],[menu[5],'amber']
 ].map(([[page,label,name],tone]) => '<a class="shortcut" href="#' + page + '">' + tile(name,tone) + label + '</a>').join('');
 
 const localDate = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -44,19 +44,26 @@ const addDays = (key, count) => {
 };
 $('#today').textContent = new Intl.DateTimeFormat('es-PE',{dateStyle:'long',timeZone:'America/Lima'}).format(new Date());
 
-const schedule = typeof horariosUai === 'undefined' ? [] : horariosUai;
+const schedule = typeof horariosUai === 'undefined' ? [] : horariosUai.filter(record =>
+  record[2] === 'PSICOLOGÍA' || record[2] === 'PSICOLOGÍA - VIRTUAL');
 const scheduleDays = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 const campusFilter = $('#schedule-campus');
-const programFilter = $('#schedule-program');
+const sectionFilter = $('#schedule-section');
 const courseFilter = $('#schedule-course');
 const moreClasses = $('#more-classes');
 const pageSize = 24;
 let visibleClasses = pageSize;
 
-for (const [select,index] of [[campusFilter,1],[programFilter,2]]) {
-  const options = [...new Set(schedule.map(record => record[index]))].sort((a,b) => a.localeCompare(b,'es'));
+function setOptions(select,values,initial = '') {
+  const options = [...new Set(values)].sort((a,b) => a.localeCompare(b,'es'));
+  select.length = 1;
   for (const name of options) select.add(new Option(name,name));
+  select.value = options.includes(initial) ? initial : '';
 }
+setOptions(campusFilter,schedule.map(record => record[1]));
+const catalog = schedule.map(record => record[3]);
+setOptions($('#course-picker'),catalog);
+setOptions($('#task-course'),catalog);
 
 function searchKey(value) {
   return value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').trim();
@@ -70,28 +77,32 @@ function write(key, value) {
   localStorage.setItem('uai.' + key, JSON.stringify(value));
 }
 function seed() {
-  const tasks = [
-    {id:'task-1',title:'Examen de Matemática',date:addDays(today,1),done:false},
-    {id:'task-2',title:'Entrega de composición visual',date:addDays(today,3),done:false}
-  ];
   const goals = [
     {id:'goal-1',title:'Completar las entregas del ciclo',progress:0},
     {id:'goal-2',title:'Estudiar con regularidad',progress:0}
   ];
-  return {tasks,goals,sessions:[],dark:false};
+  return {tasks:[],goals,sessions:[],courses:[],campus:'',section:'',dark:false};
+}
+
+function loadProgress(key) {
+  const progress = {...seed(),...read('data.' + key,{})};
+  progress.tasks = progress.tasks.filter(task => !['task-1','task-2'].includes(task.id));
+  return progress;
 }
 
 let accounts = read('accounts', {});
 let email = sessionStorage.getItem('uai.session') || '';
-if (!Object.hasOwn(accounts,email)) email = '';
-let state = email ? read('data.' + email,seed()) : null;
+if (firebaseConfigured || !Object.hasOwn(accounts,email)) email = '';
+let state = email ? loadProgress(email) : null;
+let verifiedUser = null;
+let firebaseAccess;
 let selectedDay = weekday;
 let selectedPeriod = 'Semana';
 let registering = false;
 let activePage = '';
 let accessStarted = false;
 
-function save() { write('data.' + email,state); }
+function save() { write('data.' + (verifiedUser ? 'firebase.' + verifiedUser.uid : email),state); }
 
 function row(symbol,tone,title,details,end) {
   const item = document.createElement('div');
@@ -140,9 +151,8 @@ function renderTabs(container, options, selected, onSelect) {
 
 function renderSchedule() {
   const query = searchKey(courseFilter.value);
-  const matches = schedule.filter(([day,campus,program,title]) =>
-    day === selectedDay && (!campusFilter.value || campus === campusFilter.value) &&
-    (!programFilter.value || program === programFilter.value) && searchKey(title).includes(query)
+  const matches = studentSchedule().filter(([day,,,title]) =>
+    day === selectedDay && searchKey(title).includes(query)
   );
   const displayed = matches.slice(0,visibleClasses);
   const list = $('#classes');
@@ -161,12 +171,36 @@ function selectScheduleDay(index) {
   renderSchedule();
 }
 
-for (const filter of [campusFilter,programFilter,courseFilter]) {
-  filter.addEventListener(filter === courseFilter ? 'input' : 'change', () => {
-    visibleClasses = pageSize;
-    renderSchedule();
-  });
+function campusSchedule() {
+  return schedule.filter(record => !campusFilter.value || record[1] === campusFilter.value);
 }
+function studentSchedule() {
+  return campusSchedule().filter(record => !sectionFilter.value || record[4] === sectionFilter.value);
+}
+function updateSections(selected) {
+  setOptions(sectionFilter,campusSchedule().map(record => record[4]),selected);
+}
+function renderSchedulePreview() {
+  const preview = $('#today-classes');
+  if (!campusFilter.value || !sectionFilter.value) {
+    preview.replaceChildren();
+    empty(preview,'Elige tu sede y sección en Horarios para ver tus clases del día.');
+    return;
+  }
+  renderClasses(preview,studentSchedule().filter(record => record[0] === weekday).slice(0,3));
+  if (!preview.children.length) empty(preview,'No hay clases registradas hoy para esta sección.');
+}
+function saveSchedulePreference() {
+  state.campus = campusFilter.value;
+  state.section = sectionFilter.value;
+  save();
+  visibleClasses = pageSize;
+  renderSchedule();
+  renderSchedulePreview();
+}
+campusFilter.addEventListener('change', () => { updateSections(''); saveSchedulePreference(); });
+sectionFilter.addEventListener('change',saveSchedulePreference);
+courseFilter.addEventListener('input', () => { visibleClasses = pageSize; renderSchedule(); });
 moreClasses.addEventListener('click', () => {
   const nextRow = visibleClasses;
   visibleClasses += pageSize;
@@ -191,10 +225,10 @@ function renderTasks() {
   const pending = pendingTasks();
   if (!pending.length) empty(upcoming,'No tienes entregas pendientes.');
   for (const task of pending.slice(0,3)) {
-    upcoming.append(row('calendar','rose',task.title,readable.format(dateFromKey(task.date)),task.date < today ? 'Vencida' : 'Pendiente'));
+    upcoming.append(row('calendar','rose',task.title,taskDetails(task),task.date < today ? 'Vencida' : 'Pendiente'));
   }
   for (const task of [...state.tasks].sort((a,b) => a.date.localeCompare(b.date))) {
-    const item = row('task','mint',task.title,readable.format(dateFromKey(task.date)));
+    const item = row('task','mint',task.title,taskDetails(task));
     item.classList.toggle('completed',task.done);
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
@@ -209,6 +243,37 @@ function renderTasks() {
       document.getElementById('check-' + task.id)?.focus();
     });
     checkbox.id = 'check-' + task.id;
+    item.append(checkbox);
+    list.append(item);
+  }
+}
+
+function taskDetails(task) {
+  return [readable.format(dateFromKey(task.date)),task.course].filter(Boolean).join(' · ');
+}
+
+function renderCourses() {
+  const list = $('#course-list');
+  const home = $('#home-courses');
+  list.replaceChildren();
+  home.replaceChildren();
+  if (!state.courses.length) empty(list,'Aún no has añadido cursos.');
+  const pending = state.courses.filter(course => !course.done);
+  if (!pending.length) empty(home,'No tienes cursos pendientes registrados.');
+  for (const course of pending.slice(0,3)) home.append(row('book','',course.title,'Pendiente'));
+  for (const course of state.courses) {
+    const item = row('book','',course.title,course.done ? 'Completado' : 'Pendiente');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = course.done;
+    checkbox.id = 'course-' + course.id;
+    checkbox.setAttribute('aria-label','Curso completado: ' + course.title);
+    checkbox.addEventListener('change', () => {
+      course.done = checkbox.checked;
+      save();
+      renderCourses();
+      document.getElementById(checkbox.id)?.focus();
+    });
     item.append(checkbox);
     list.append(item);
   }
@@ -299,16 +364,29 @@ function renderStats() {
   chart($('#stats-chart'),picked.labels,picked.counts);
 }
 
-const preview = $('#today-classes');
-renderClasses(preview,schedule.filter(record => record[0] === weekday).slice(0,3));
-if (!preview.children.length) empty(preview,'No hay registros para este día en el período publicado.');
+$('#course-form').addEventListener('submit',event => {
+  event.preventDefault();
+  const picker = event.currentTarget.elements.course;
+  if (!catalog.includes(picker.value)) return;
+  if (state.courses.some(course => course.title === picker.value)) {
+    picker.setCustomValidity('Este curso ya está en tu lista.');
+    picker.reportValidity();
+    return;
+  }
+  state.courses.push({id:crypto.randomUUID(),title:picker.value,done:false});
+  save();
+  picker.value = '';
+  picker.focus();
+  renderCourses();
+});
+$('#course-picker').addEventListener('change',event => event.currentTarget.setCustomValidity(''));
 $('#task-form').elements.date.value = today;
 $('#task-form').addEventListener('submit', event => {
   event.preventDefault();
   const form = event.currentTarget;
   const title = form.elements.title.value.trim();
   if (!title) return form.elements.title.focus();
-  state.tasks.push({id:crypto.randomUUID(),title,date:form.elements.date.value,done:false});
+  state.tasks.push({id:crypto.randomUUID(),title,date:form.elements.date.value,course:form.elements.course.value,done:false});
   save();
   form.elements.title.value = '';
   form.elements.title.focus();
@@ -386,8 +464,9 @@ async function passwordDigest(password,salt) {
 }
 
 function renderAccount() {
-  const account = accounts[email];
-  const name = account?.name || 'Estudiante UAI';
+  const account = verifiedUser || accounts[email];
+  const verifiedName = verifiedUser?.displayName || verifiedUser?.email?.split('@')[0];
+  const name = verifiedName || account?.name || 'Estudiante UAI';
   const initials = name[0].toUpperCase();
   $('#initials').textContent = initials;
   $('#top-initials').textContent = initials;
@@ -402,12 +481,117 @@ function renderAccount() {
 }
 function refresh() {
   renderAccount();
+  campusFilter.value = state.campus;
+  updateSections(state.section);
+  courseFilter.value = '';
   selectScheduleDay(selectedDay);
+  renderSchedulePreview();
   renderTasks();
+  renderCourses();
   renderGoals();
   renderStats();
   resetTimer();
 }
+const emailAccess = $('#email-access');
+const emailSubmit = $('#email-submit');
+const googleAccess = $('#google-access');
+const realStatus = $('#real-status');
+const pendingEmailKey = 'uai.pending-email';
+
+$('#demo-access').addEventListener('click', () => {
+  const local = $('#local-access');
+  local.hidden = !local.hidden;
+  $('#demo-access').setAttribute('aria-expanded',String(!local.hidden));
+  if (!local.hidden) $('#auth-form').elements.email.focus();
+});
+
+function showAuthError(error) {
+  const messages = {
+    'auth/unauthorized-domain':'Este dominio aún no está autorizado en Firebase.',
+    'auth/operation-not-allowed':'Este método todavía no está habilitado en Firebase.',
+    'auth/expired-action-code':'El enlace venció. Vuelve a Comenzar y solicita uno nuevo.',
+    'auth/popup-blocked':'El navegador bloqueó la ventana. Permite ventanas emergentes o usa el enlace por correo.',
+    'auth/too-many-requests':'Espera unos minutos antes de volver a intentarlo.'
+  };
+  realStatus.textContent = messages[error.code] || 'No se pudo completar el acceso. Revisa el correo o inténtalo de nuevo.';
+}
+
+function onVerifiedUser(user) {
+  if (!user?.email || verifiedUser?.uid === user.uid) return;
+  sessionStorage.removeItem('uai.session');
+  verifiedUser = user;
+  email = user.email;
+  state = loadProgress('firebase.' + user.uid);
+  refresh();
+  if (activePage === 'acceso') {
+    location.hash = 'inicio';
+    showPage(true);
+  } else showPage();
+}
+
+async function finishEmailAccess(address) {
+  await firebaseAccess.verifyLink(address);
+  localStorage.removeItem(pendingEmailKey);
+  history.replaceState(null,'',location.pathname + '#inicio');
+  showPage(true);
+}
+
+async function initializeEmailAccess() {
+  emailSubmit.disabled = true;
+  googleAccess.disabled = true;
+  if (!firebaseConfigured) {
+    realStatus.textContent = 'El acceso por correo y Google estará disponible cuando se conecte Firebase.';
+    return;
+  }
+  $('#demo-access').hidden = true;
+  try {
+    firebaseAccess = await connectFirebase(onVerifiedUser);
+    emailSubmit.disabled = false;
+    googleAccess.disabled = false;
+    if (!firebaseAccess.isEmailLink()) return;
+    accessStarted = true;
+    history.replaceState(null,'',location.pathname + location.search + '#acceso');
+    showPage(true);
+    emailSubmit.textContent = 'Confirmar correo';
+    googleAccess.hidden = true;
+    const address = localStorage.getItem(pendingEmailKey);
+    if (address) {
+      emailAccess.elements.email.value = address;
+      emailAccess.requestSubmit();
+    } else realStatus.textContent = 'Escribe el correo que recibió el enlace.';
+  } catch (error) {
+    showAuthError(error);
+  }
+}
+
+emailAccess.addEventListener('submit',async event => {
+  event.preventDefault();
+  if (!firebaseAccess) return;
+  emailSubmit.disabled = true;
+  realStatus.textContent = '';
+  const address = emailAccess.elements.email.value.trim();
+  try {
+    if (firebaseAccess.isEmailLink()) {
+      await finishEmailAccess(address);
+    } else {
+      await firebaseAccess.sendLink(address);
+      localStorage.setItem(pendingEmailKey,address);
+      realStatus.textContent = 'Revisa tu correo y abre el enlace para entrar.';
+    }
+  } catch (error) {
+    showAuthError(error);
+  } finally {
+    emailSubmit.disabled = false;
+  }
+});
+googleAccess.addEventListener('click',async () => {
+  if (!firebaseAccess) return;
+  googleAccess.disabled = true;
+  realStatus.textContent = '';
+  try { await firebaseAccess.google(); }
+  catch (error) { showAuthError(error); }
+  finally { googleAccess.disabled = false; }
+});
 function updateAuthForm() {
   const form = $('#auth-form');
   $('#name-field').hidden = !registering;
@@ -429,6 +613,10 @@ $('#back-welcome').addEventListener('click', () => {
   accessStarted = false;
   registering = false;
   $('#auth-form').reset();
+  if (firebaseAccess?.isEmailLink()) history.replaceState(null,'',location.pathname);
+  emailAccess.reset();
+  emailSubmit.textContent = 'Enviarme un enlace';
+  googleAccess.hidden = false;
   updateAuthForm();
   location.hash = 'bienvenida';
   showPage(true);
@@ -476,8 +664,9 @@ $('#auth-form').addEventListener('submit', async event => {
       }
     }
     sessionStorage.setItem('uai.session',address);
+    verifiedUser = null;
     email = address;
-    state = read('data.' + email,seed());
+    state = loadProgress(email);
     form.reset();
     registering = false;
     updateAuthForm();
@@ -490,8 +679,13 @@ $('#auth-form').addEventListener('submit', async event => {
     $('#switch-auth').disabled = false;
   }
 });
-$('#logout').addEventListener('click', () => {
+$('#logout').addEventListener('click', async () => {
+  if (verifiedUser) {
+    try { await firebaseAccess.signOut(); }
+    catch { $('#logout-error').textContent = 'No se pudo cerrar la sesión. Inténtalo de nuevo.'; return; }
+  }
   sessionStorage.removeItem('uai.session');
+  verifiedUser = null;
   email = '';
   state = null;
   resetTimer();
@@ -541,3 +735,4 @@ $('.skip').addEventListener('click',event => {
 window.addEventListener('hashchange', () => showPage(true));
 if (email) refresh();
 showPage();
+initializeEmailAccess();

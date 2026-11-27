@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mi Campus | Autónoma de Ica</title>
-  <link rel="stylesheet" href="assets/estilos.css">
+  <link rel="stylesheet" href="assets/estilos.css?v=psicologia">
   <script src="assets/horarios-uai.js?v=2026-1" defer></script>
-  <script src="assets/app.js?v=horarios-uai" defer></script>
+  <script src="assets/acceso.js?v=psicologia" defer></script>
+  <script src="assets/app.js?v=psicologia" defer></script>
 </head>
 <body>
   <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -23,7 +24,18 @@
         <button class="text-button auth-back" id="back-welcome" type="button">Volver a portada</button>
         <img class="auth-logo" src="assets/logo.svg" alt="Universidad Autónoma de Ica" width="190" height="55">
         <h1 id="auth-title" tabindex="-1">Iniciar sesión</h1>
-        <p class="subtitle">Accede a tu cuenta de Mi Campus.</p>
+        <p class="subtitle">Accede a tu espacio de Psicología.</p>
+        <div class="real-auth" id="real-auth">
+          <form id="email-access">
+            <label>Correo<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+            <button class="button red" id="email-submit">Enviarme un enlace</button>
+          </form>
+          <button class="button outline" id="google-access" type="button">Continuar con Google</button>
+          <p class="auth-note" id="real-status" role="status"></p>
+        </div>
+        <button class="text-button" id="demo-access" type="button" aria-expanded="false">Usar una cuenta local</button>
+        <div id="local-access" hidden>
+        <p class="auth-note">Usa una contraseña creada para esta demostración.</p>
         <form id="auth-form">
           <label id="name-field" hidden>Nombre<input name="name" autocomplete="name" maxlength="45"></label>
           <label>Correo<input name="email" type="email" autocomplete="username" required maxlength="120"></label>
@@ -33,6 +45,7 @@
           <p class="auth-notice" id="auth-notice" role="status"></p>
         </form>
         <p class="auth-switch"><span id="auth-prompt">¿No tienes cuenta?</span> <button class="text-button" id="switch-auth" type="button">Regístrate</button></p>
+        </div>
         <p class="auth-note">Prototipo académico</p>
       </div>
     </section>
@@ -52,39 +65,46 @@
       <main id="contenido" tabindex="-1">
         <section id="inicio" data-page aria-labelledby="home-title">
           <div class="hero">
-            <div class="hero-content"><p class="eyebrow"><span></span> PORTAL ESTUDIANTIL</p><h1 id="home-title" tabindex="-1">Hola, <span id="greeting">estudiante</span>.</h1><p>Organiza tu semana y sigue avanzando hacia tus metas académicas.</p><a class="button red" href="#horarios">Ver mi horario</a></div>
+            <div class="hero-content"><p class="eyebrow"><span></span> PSICOLOGÍA · AUTÓNOMA DE ICA</p><h1 id="home-title" tabindex="-1">Hola, <span id="greeting">estudiante</span>.</h1><p>Organiza tus cursos, entregas y sesiones de estudio de Psicología.</p><a class="button red" href="#horarios">Ver mi horario</a></div>
           </div>
           <div class="metrics" id="metrics"></div>
           <div class="dashboard-grid">
             <section class="panel shortcuts"><h2>Accesos rápidos</h2><div class="shortcut-grid" id="shortcuts"></div></section>
-            <section class="panel day-plan"><div class="section-head"><h2>Clases UAI · 2026-1</h2><a href="#horarios">Explorar horarios</a></div><div id="today-classes"></div></section>
+            <section class="panel day-plan"><div class="section-head"><h2>Psicología · 2026-1</h2><a href="#horarios">Ver horarios</a></div><div id="today-classes"></div></section>
+            <section class="panel"><div class="section-head"><h2>Mis cursos pendientes</h2><a href="#cursos">Gestionar cursos</a></div><div id="home-courses"></div></section>
             <section class="panel upcoming"><div class="section-head"><h2>Próximas actividades</h2><a href="#tareas">Ver tareas</a></div><div id="upcoming"></div></section>
             <section class="panel weekly"><div class="section-head"><h2>Sesiones de esta semana</h2><a href="#estadisticas">Ver actividad</a></div><div id="home-chart"></div></section>
           </div>
         </section>
         <section id="horarios" data-page hidden>
-          <h1 tabindex="-1">Horarios y cursos UAI</h1>
-          <p class="subtitle">Consulta los registros del tablero de movilidad de la Universidad Autónoma de Ica del semestre 2026-1. Para ver tu horario vigente, consulta la intranet oficial.</p>
+          <h1 tabindex="-1">Horarios de Psicología</h1>
+          <p class="subtitle">Horarios semanales publicados para 2026-1. Elige tu sede y sección para guardar una vista fija. Verifica tu matrícula y tu horario vigente en la intranet.</p>
           <div class="schedule-links">
             <a class="button outline" href="https://intranet.autonomadeica.edu.pe/">Horario vigente en la intranet</a>
-            <a class="button outline" href="https://portal.autonomadeica.edu.pe/">Oferta académica UAI</a>
+            <a class="button outline" href="https://uai-website.webflow.io/pregrado/psicologia">Malla curricular de Psicología</a>
           </div>
           <div id="days" class="tabs" aria-label="Día de clase"></div>
           <div class="panel schedule-filters" aria-label="Filtros de horarios">
             <label>Sede<select id="schedule-campus"><option value="">Todas las sedes</option></select></label>
-            <label>Carrera<select id="schedule-program"><option value="">Todas las carreras</option></select></label>
-            <label>Buscar curso<input id="schedule-course" type="search" maxlength="80" placeholder="Ej. Cálculo"></label>
+            <label>Sección<select id="schedule-section"><option value="">Todas las secciones</option></select></label>
+            <label>Buscar curso<input id="schedule-course" type="search" maxlength="80" placeholder="Ej. Psicología clínica"></label>
           </div>
           <p class="schedule-count" id="schedule-count" role="status"></p>
           <div class="panel" id="classes"></div>
           <button id="more-classes" class="button outline schedule-more" type="button" hidden>Ver más horarios</button>
         </section>
-        <section id="tareas" data-page hidden><h1 tabindex="-1">Mis tareas</h1><p class="subtitle">Organiza tus entregas y marca lo que ya completaste.</p><form id="task-form" class="panel entry"><label>Tarea<input name="title" required maxlength="80" placeholder="Nombre de la tarea"></label><label>Fecha de entrega<input name="date" type="date" required></label><button class="button red">Añadir tarea</button></form><div class="panel list-panel" id="task-list"></div></section>
+        <section id="cursos" data-page hidden>
+          <h1 tabindex="-1">Mis cursos de Psicología</h1>
+          <p class="subtitle">Añade los cursos que te faltan y márcalos cuando los completes. El catálogo recoge cursos publicados en 2026-1.</p>
+          <form id="course-form" class="panel entry"><label>Curso<select name="course" id="course-picker" required><option value="">Selecciona un curso</option></select></label><button class="button red">Añadir pendiente</button></form>
+          <div class="panel list-panel" id="course-list"></div>
+        </section>
+        <section id="tareas" data-page hidden><h1 tabindex="-1">Mis tareas de Psicología</h1><p class="subtitle">Registra tus entregas con las fechas de tu aula virtual y marca lo que ya completaste.</p><form id="task-form" class="panel entry"><label>Tarea<input name="title" required maxlength="80" placeholder="Nombre de la tarea"></label><label>Curso<select name="course" id="task-course"><option value="">Sin curso asociado</option></select></label><label>Fecha de entrega<input name="date" type="date" required></label><button class="button red">Añadir tarea</button></form><div class="panel list-panel" id="task-list"></div></section>
         <section id="temporizador" data-page hidden><h1 tabindex="-1">Temporizador</h1><p class="subtitle">Reserva un bloque de tiempo para concentrarte.</p><div class="timer panel"><label>Duración de estudio<select id="duration"><option value="15">15 minutos</option><option value="25" selected>25 minutos</option><option value="45">45 minutos</option></select></label><div class="clock" id="clock"><span id="time">25:00</span></div><p id="timer-status" role="status">Sesión de estudio</p><div class="timer-actions"><button id="start" class="button red">Iniciar</button><button id="reset" class="button outline">Reiniciar</button></div></div></section>
         <section id="objetivos" data-page hidden><h1 tabindex="-1">Objetivos</h1><p class="subtitle">Define tus metas y actualiza tu progreso.</p><form id="goal-form" class="panel entry"><label>Nuevo objetivo<input name="title" required maxlength="80" placeholder="¿Qué quieres lograr?"></label><button class="button red">Crear objetivo</button></form><div class="panel list-panel" id="goal-list"></div></section>
         <section id="estadisticas" data-page hidden><h1 tabindex="-1">Estadísticas</h1><p class="subtitle">Consulta las sesiones completas que registraste con el temporizador.</p><div class="tabs" id="periods" aria-label="Período"></div><div class="metrics" id="stats-metrics"></div><div class="panel"><h2 id="chart-title">Sesiones de esta semana</h2><div id="stats-chart"></div></div></section>
         <section id="perfil" data-page hidden>
-          <div id="profile-view" hidden><h1 tabindex="-1">Mi perfil</h1><p class="subtitle">Gestiona tu cuenta de demostración.</p><div class="panel profile-panel"><strong id="profile-name"></strong><p id="profile-email"></p><hr><label class="check"><input type="checkbox" id="theme"> Modo oscuro</label><p class="subtitle">Las cuentas y los datos se guardan en este navegador.</p><button id="logout" class="button outline">Cerrar sesión</button></div></div>
+          <div id="profile-view" hidden><h1 tabindex="-1">Mi perfil</h1><p class="subtitle">Estudiante de Psicología</p><div class="panel profile-panel"><strong id="profile-name"></strong><p id="profile-email"></p><hr><label class="check"><input type="checkbox" id="theme"> Modo oscuro</label><p class="subtitle">Tus cursos, tareas y preferencias se guardan en este navegador.</p><button id="logout" class="button outline">Cerrar sesión</button><p class="error" id="logout-error" role="alert"></p></div></div>
         </section>
         <footer>Mi Campus · Prototipo académico independiente</footer>
       </main>

@@ -1,0 +1,464 @@
+'use strict';
+
+const $ = selector => document.querySelector(selector);
+const icons = {
+  home: '<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>',
+  task: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v5l3 2M9 2h6m3 4 2-2"/>',
+  goal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  chart: '<path d="M4 19h16M7 15V9m5 6V5m5 10V8"/>',
+  user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2"/>',
+  bell: '<path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zm5 3h4"/>',
+  book: '<path d="M12 5c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1zm0 0v14"/>'
+};
+const menu = [
+  ['inicio','Inicio','home'],['horarios','Horarios','calendar'],['tareas','Mis tareas','task'],
+  ['temporizador','Temporizador','timer'],['objetivos','Objetivos','goal'],
+  ['estadisticas','Estadísticas','chart'],['perfil','Mi perfil','user']
+];
+const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true">' + icons[name] + '</svg>';
+const tile = (name, tone = '') => '<span class="tile ' + tone + '">' + icon(name) + '</span>';
+const navLink = ([page,label,name]) => '<a class="nav-link" href="#' + page + '">' + icon(name) + '<span>' + label + '</span></a>';
+$('#menu').innerHTML = menu.map(navLink).join('');
+$('#mobile-menu').innerHTML = [menu[0],menu[1],menu[4],['perfil','Perfil','user']].map(navLink).join('');
+for (const element of document.querySelectorAll('[data-icon]')) element.innerHTML = icon(element.dataset.icon);
+$('#shortcuts').innerHTML = [
+  [menu[1],''],[menu[2],'mint'],[menu[3],'rose'],[menu[5],'amber']
+].map(([[page,label,name],tone]) => '<a class="shortcut" href="#' + page + '">' + tile(name,tone) + label + '</a>').join('');
+
+const localDate = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'});
+const readable = new Intl.DateTimeFormat('es-PE',{day:'numeric',month:'short',timeZone:'UTC'});
+const dateKey = (date = new Date()) => {
+  const parts = Object.fromEntries(localDate.formatToParts(date).map(part => [part.type,part.value]));
+  return [parts.year,parts.month,parts.day].join('-');
+};
+const dateFromKey = key => new Date(key + 'T12:00:00Z');
+const days = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const today = dateKey();
+const weekday = (dateFromKey(today).getUTCDay() + 6) % 7;
+const addDays = (key, count) => {
+  const date = dateFromKey(key);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0,10);
+};
+$('#today').textContent = new Intl.DateTimeFormat('es-PE',{dateStyle:'long',timeZone:'America/Lima'}).format(new Date());
+
+const schedule = [
+  [['08:00','10:00','Diseño gráfico','Aula 201'],['10:00','12:00','Comunicación audiovisual','Aula 205'],['14:00','16:00','Inglés técnico','Aula 301'],['16:00','18:00','Modelado 3D','Laboratorio 303']],
+  [['09:00','11:00','Tipografía','Aula 202'],['13:00','15:00','Fotografía digital','Laboratorio 102']],
+  [['08:00','10:00','Diseño gráfico','Aula 201'],['11:00','13:00','Inglés técnico','Aula 301']],
+  [['09:00','11:00','Comunicación audiovisual','Aula 205'],['14:00','16:00','Modelado 3D','Laboratorio 303']],
+  [['08:00','10:00','Tipografía','Aula 202'],['10:00','12:00','Fotografía digital','Laboratorio 102']],
+  [['09:00','11:00','Taller de proyectos','Aula 206']],
+  []
+];
+
+function read(key, fallback) {
+  try { return JSON.parse(localStorage.getItem('uai.' + key)) ?? fallback; }
+  catch { return fallback; }
+}
+function write(key, value) {
+  localStorage.setItem('uai.' + key, JSON.stringify(value));
+}
+function seed(isDemo) {
+  const tasks = [
+    {id:'task-1',title:'Examen de Matemática',date:addDays(today,1),done:false},
+    {id:'task-2',title:'Entrega de composición visual',date:addDays(today,3),done:false}
+  ];
+  const goals = [
+    {id:'goal-1',title:'Completar las entregas del ciclo',progress:isDemo ? 70 : 0},
+    {id:'goal-2',title:'Estudiar con regularidad',progress:isDemo ? 40 : 0}
+  ];
+  const sessions = isDemo ? [2,3,2,2,4,1,2].slice(0,weekday + 1).flatMap((count, day) =>
+    Array.from({length:count}, () => ({date:addDays(today,day - weekday),minutes:25}))) : [];
+  return {tasks,goals,sessions,dark:false};
+}
+
+let accounts = read('accounts', {});
+let email = sessionStorage.getItem('uai.session') || '';
+if (!Object.hasOwn(accounts,email)) email = '';
+let state = read('data.' + email,seed(!email));
+let selectedDay = weekday;
+let selectedPeriod = 'Semana';
+let registering = false;
+let activePage = '';
+
+function save() { write('data.' + email,state); }
+
+function row(symbol,tone,title,details,end) {
+  const item = document.createElement('div');
+  item.className = 'row';
+  item.innerHTML = tile(symbol,tone) + '<div class="row-main"><strong></strong><small></small></div>';
+  item.querySelector('strong').textContent = title;
+  item.querySelector('small').textContent = details;
+  if (end) {
+    const time = document.createElement('span');
+    time.className = 'row-time';
+    time.textContent = end;
+    item.append(time);
+  }
+  return item;
+}
+
+function empty(container,message) {
+  const element = document.createElement('p');
+  element.className = 'empty';
+  element.textContent = message;
+  container.append(element);
+}
+
+function renderClasses(container,index,limit) {
+  container.replaceChildren();
+  const items = schedule[index];
+  if (!items.length) empty(container,'Sin clases para este día.');
+  items.slice(0,limit).forEach(([from,to,title,room],i) => {
+    container.append(row(['book','calendar','chart','goal'][i],['','amber','purple','mint'][i],title,room,from + '–' + to));
+  });
+}
+
+function renderTabs(container, options, selected, onSelect) {
+  const selectedIndex = options.findIndex(option => option === selected);
+  const restore = container.contains(document.activeElement);
+  container.replaceChildren();
+  options.forEach((option,index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = option;
+    button.setAttribute('aria-pressed',String(index === selectedIndex));
+    button.addEventListener('click', () => onSelect(index));
+    container.append(button);
+  });
+  if (restore) container.children[selectedIndex]?.focus();
+}
+
+function renderSchedule() {
+  renderTabs($('#days'),days,days[selectedDay],index => { selectedDay = index; renderSchedule(); });
+  renderClasses($('#classes'),selectedDay,Infinity);
+}
+
+function pendingTasks() {
+  return state.tasks.filter(task => !task.done).sort((a,b) => a.date.localeCompare(b.date));
+}
+
+function renderTasks() {
+  const list = $('#task-list');
+  const upcoming = $('#upcoming');
+  list.replaceChildren();
+  upcoming.replaceChildren();
+  if (!state.tasks.length) empty(list,'Todavía no tienes tareas.');
+  const pending = pendingTasks();
+  if (!pending.length) empty(upcoming,'No tienes entregas pendientes.');
+  for (const task of pending.slice(0,3)) {
+    upcoming.append(row('calendar','rose',task.title,readable.format(dateFromKey(task.date)),task.date < today ? 'Vencida' : 'Pendiente'));
+  }
+  for (const task of [...state.tasks].sort((a,b) => a.date.localeCompare(b.date))) {
+    const item = row('task','mint',task.title,readable.format(dateFromKey(task.date)));
+    item.classList.toggle('completed',task.done);
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = task.done;
+    checkbox.setAttribute('aria-label','Completada: ' + task.title);
+    checkbox.addEventListener('change', () => {
+      task.done = checkbox.checked;
+      save();
+      item.classList.toggle('completed',task.done);
+      renderTasks();
+      renderStats();
+      document.getElementById('check-' + task.id)?.focus();
+    });
+    checkbox.id = 'check-' + task.id;
+    item.append(checkbox);
+    list.append(item);
+  }
+}
+
+function renderGoals() {
+  const list = $('#goal-list');
+  list.replaceChildren();
+  if (!state.goals.length) empty(list,'Agrega tu primer objetivo para empezar.');
+  for (const goal of state.goals) {
+    const item = document.createElement('article');
+    item.className = 'goal';
+    const body = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = goal.title;
+    const bar = document.createElement('progress');
+    bar.max = 100;
+    bar.value = goal.progress;
+    bar.setAttribute('aria-label','Progreso de ' + goal.title);
+    body.append(title,bar);
+    const label = document.createElement('label');
+    label.textContent = 'Avance (%)';
+    const number = document.createElement('input');
+    number.type = 'number';
+    number.min = 0;
+    number.max = 100;
+    number.value = goal.progress;
+    number.setAttribute('aria-label','Avance porcentual de ' + goal.title);
+    number.addEventListener('change', () => {
+      goal.progress = Math.max(0,Math.min(100,Number(number.value) || 0));
+      number.value = goal.progress;
+      bar.value = goal.progress;
+      save();
+      renderStats();
+    });
+    label.append(number);
+    item.append(body,label);
+    list.append(item);
+  }
+}
+
+function metric(iconName,tone,value,label) {
+  return '<div class="metric">' + tile(iconName,tone) + '<div><strong>' + value + '</strong><small>' + label + '</small></div></div>';
+}
+function chart(container,labels,counts) {
+  const max = Math.max(...counts,1);
+  container.innerHTML = '<div class="chart' + (labels.length > 7 ? ' annual' : '') + '" role="list">' + labels.map((label,i) =>
+    '<div class="bar-group" role="listitem"><div class="bar-track"><b>' + counts[i] + '</b><span class="bar" aria-hidden="true" style="--height:' + (counts[i] / max * 77) + '%"></span></div>' + label + '</div>'
+  ).join('') + '</div>';
+}
+
+function summary(period) {
+  const weekStart = addDays(today,-weekday);
+  const prefix = period === 'Mes' ? today.slice(0,7) : today.slice(0,4);
+  const labels = period === 'Semana' ? days :
+    period === 'Mes' ? ['1–7','8–14','15–21','22–28','29–31'] :
+    ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  const counts = labels.map(() => 0);
+  let total = 0;
+  let minutes = 0;
+  for (const session of state.sessions) {
+    const index = period === 'Semana' ? Math.round((dateFromKey(session.date) - dateFromKey(weekStart)) / 86400000) :
+      !session.date.startsWith(prefix) ? -1 : period === 'Mes' ?
+      Math.floor((Number(session.date.slice(8)) - 1) / 7) : Number(session.date.slice(5,7)) - 1;
+    if (index < 0 || index >= labels.length) continue;
+    counts[index]++;
+    total++;
+    minutes += session.minutes;
+  }
+  return {labels,counts,total,minutes};
+}
+
+function renderStats() {
+  const week = summary('Semana');
+  const picked = summary(selectedPeriod);
+  const average = state.goals.length ? Math.round(state.goals.reduce((sum,goal) => sum + goal.progress,0) / state.goals.length) : 0;
+  $('#metrics').innerHTML = metric('goal','rose',average + '%','Avance de objetivos') +
+    metric('task','mint',pendingTasks().length,'Tareas pendientes') + metric('timer','',week.total,'Sesiones esta semana');
+  chart($('#home-chart'),week.labels,week.counts);
+  renderTabs($('#periods'),['Semana','Mes','Año'],selectedPeriod,index => {
+    selectedPeriod = ['Semana','Mes','Año'][index];
+    renderStats();
+  });
+  $('#stats-metrics').innerHTML = metric('chart','',picked.total,'Sesiones completas') +
+    metric('timer','rose',picked.minutes + ' min','Tiempo estudiado') +
+    metric('goal','mint',picked.counts.filter(Boolean).length,'Períodos con actividad');
+  $('#chart-title').textContent = {Semana:'Sesiones de esta semana',Mes:'Sesiones de este mes',Año:'Sesiones de este año'}[selectedPeriod];
+  chart($('#stats-chart'),picked.labels,picked.counts);
+}
+
+const planDay = schedule[weekday].length ? weekday : 0;
+renderClasses($('#today-classes'),planDay,3);
+$('#task-form').elements.date.value = today;
+$('#task-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const title = form.elements.title.value.trim();
+  if (!title) return form.elements.title.focus();
+  state.tasks.push({id:crypto.randomUUID(),title,date:form.elements.date.value,done:false});
+  save();
+  form.elements.title.value = '';
+  form.elements.title.focus();
+  renderTasks();
+  renderStats();
+});
+$('#goal-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = event.currentTarget.elements.title;
+  const title = input.value.trim();
+  if (!title) return input.focus();
+  state.goals.push({id:crypto.randomUUID(),title,progress:0});
+  save();
+  input.value = '';
+  input.focus();
+  renderGoals();
+  renderStats();
+});
+
+let remaining = 25 * 60 * 1000;
+let deadline = 0;
+let interval;
+const duration = () => Number($('#duration').value) * 60 * 1000;
+function renderTimer() {
+  const seconds = Math.ceil(remaining / 1000);
+  $('#time').textContent = String(Math.floor(seconds / 60)).padStart(2,'0') + ':' + String(seconds % 60).padStart(2,'0');
+  $('#clock').style.setProperty('--elapsed',(100 - remaining / duration() * 100) + '%');
+  $('#start').textContent = deadline ? 'Pausar' : remaining > 0 && remaining < duration() ? 'Continuar' : 'Iniciar';
+  $('#duration').disabled = Boolean(deadline);
+}
+function resetTimer() {
+  clearInterval(interval);
+  deadline = 0;
+  remaining = duration();
+  $('#timer-status').textContent = 'Sesión de estudio';
+  renderTimer();
+}
+function tick() {
+  remaining = Math.max(0,deadline - Date.now());
+  if (remaining === 0) {
+    clearInterval(interval);
+    deadline = 0;
+    state.sessions.push({date:dateKey(),minutes:duration() / 60000});
+    save();
+    renderStats();
+    $('#timer-status').textContent = 'Sesión completada. Tu progreso se guardó.';
+  }
+  renderTimer();
+}
+$('#start').addEventListener('click', () => {
+  if (deadline) {
+    tick();
+    if (!deadline) return;
+    clearInterval(interval);
+    deadline = 0;
+    $('#timer-status').textContent = 'Sesión en pausa';
+  } else {
+    if (!remaining) remaining = duration();
+    deadline = Date.now() + remaining;
+    interval = setInterval(tick,250);
+    $('#timer-status').textContent = 'Sesión en curso';
+  }
+  renderTimer();
+});
+$('#reset').addEventListener('click',resetTimer);
+$('#duration').addEventListener('change',resetTimer);
+
+async function passwordDigest(password,salt) {
+  const encoder = new TextEncoder();
+  const material = await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    {name:'PBKDF2',hash:'SHA-256',iterations:210000,salt:encoder.encode(salt)},material,256
+  );
+  return [...new Uint8Array(bits)].map(byte => byte.toString(16).padStart(2,'0')).join('');
+}
+
+function renderAccount() {
+  const account = accounts[email];
+  const name = account?.name || 'Estudiante UAI';
+  const initials = name[0].toUpperCase();
+  $('#initials').textContent = initials;
+  $('#top-initials').textContent = initials;
+  $('#account-name').textContent = name;
+  $('#account-link').textContent = account ? 'Mi perfil' : 'Iniciar sesión';
+  $('#greeting').textContent = account ? name.split(' ')[0] : 'estudiante';
+  $('#profile-name').textContent = name;
+  $('#profile-email').textContent = email;
+  $('#profile-view').hidden = !account;
+  $('#auth-view').hidden = Boolean(account);
+  $('#theme').checked = state.dark;
+  document.documentElement.toggleAttribute('data-dark',state.dark);
+}
+function refresh() {
+  renderAccount();
+  renderSchedule();
+  renderTasks();
+  renderGoals();
+  renderStats();
+  resetTimer();
+}
+function updateAuthForm() {
+  const form = $('#auth-form');
+  $('#name-field').hidden = !registering;
+  form.elements.name.required = registering;
+  form.elements.password.autocomplete = registering ? 'new-password' : 'current-password';
+  $('#auth-title').textContent = registering ? 'Crear cuenta' : 'Iniciar sesión';
+  $('#sign-in').textContent = registering ? 'Registrarme' : 'Ingresar';
+  $('#auth-prompt').textContent = registering ? '¿Ya tienes una cuenta?' : '¿Todavía no tienes cuenta?';
+  $('#switch-auth').textContent = registering ? 'Inicia sesión' : 'Regístrate';
+  $('#auth-error').textContent = '';
+}
+$('#switch-auth').addEventListener('click', () => {
+  registering = !registering;
+  updateAuthForm();
+  $('#auth-title').focus();
+});
+$('#auth-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const address = form.elements.email.value.trim().toLowerCase();
+  const password = form.elements.password.value;
+  const name = form.elements.name.value.trim();
+  const error = $('#auth-error');
+  const create = registering;
+  error.textContent = '';
+  $('#sign-in').disabled = true;
+  $('#switch-auth').disabled = true;
+  try {
+    accounts = read('accounts',{});
+    if (create) {
+      if (!name) { error.textContent = 'Escribe tu nombre.'; return; }
+      if (Object.hasOwn(accounts,address)) { error.textContent = 'Ya hay una cuenta con ese correo en este navegador.'; return; }
+      const salt = crypto.randomUUID();
+      const digest = await passwordDigest(password,salt);
+      // Recheck after deriving the password in case another tab registered the address.
+      accounts = read('accounts',{});
+      if (Object.hasOwn(accounts,address)) { error.textContent = 'Ya hay una cuenta con ese correo en este navegador.'; return; }
+      accounts[address] = {name,salt,digest};
+      write('accounts',accounts);
+    } else {
+      const account = Object.hasOwn(accounts,address) ? accounts[address] : null;
+      if (!account || account.digest !== await passwordDigest(password,account.salt)) {
+        error.textContent = 'El correo o la contraseña no coinciden.';
+        return;
+      }
+    }
+    sessionStorage.setItem('uai.session',address);
+    email = address;
+    state = read('data.' + email,seed(false));
+    form.reset();
+    registering = false;
+    updateAuthForm();
+    refresh();
+    location.hash = 'inicio';
+  } catch {
+    error.textContent = 'No pudimos guardar el acceso. Abre el portal desde localhost y permite el almacenamiento del navegador.';
+  } finally {
+    $('#sign-in').disabled = false;
+    $('#switch-auth').disabled = false;
+  }
+});
+$('#logout').addEventListener('click', () => {
+  sessionStorage.removeItem('uai.session');
+  email = '';
+  state = read('data.',seed(true));
+  refresh();
+  $('#auth-title').focus();
+});
+$('#theme').addEventListener('change', () => {
+  state.dark = $('#theme').checked;
+  save();
+  renderAccount();
+});
+
+function showPage(focus = false) {
+  const route = menu.find(([page]) => '#' + page === location.hash) || menu[0];
+  if (activePage === route[0]) return;
+  activePage = route[0];
+  for (const element of document.querySelectorAll('[data-page]')) element.hidden = element.id !== activePage;
+  for (const link of document.querySelectorAll('.nav-link')) {
+    if (link.hash === '#' + activePage) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  $('#breadcrumb').textContent = route[1];
+  document.title = route[1] + ' | Mi Campus';
+  if (focus) {
+    const heading = [...document.querySelectorAll('#' + activePage + ' h1')].find(item => !item.closest('[hidden]'));
+    heading?.focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+}
+$('.skip').addEventListener('click',event => { event.preventDefault(); $('#contenido').focus(); });
+window.addEventListener('hashchange', () => showPage(true));
+refresh();
+showPage();

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi Campus | Autónoma de Ica</title>
+  <link rel="stylesheet" href="assets/estilos.css">
+  <script src="assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="logo" href="#inicio"><img src="assets/logo.svg" alt="Universidad Autónoma de Ica" width="190" height="55"></a>
+      <nav id="menu" aria-label="Navegación principal"></nav>
+      <div class="sidebar-foot"><span class="avatar" id="initials">U</span><div><strong id="account-name">Estudiante UAI</strong><a href="#perfil" id="account-link">Iniciar sesión</a></div></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <a href="#inicio" class="mobile-logo"><img src="assets/logo.svg" alt="Universidad Autónoma de Ica" width="155" height="45"></a>
+        <span class="location"><strong>Mi Campus</strong><span id="breadcrumb">Inicio</span></span>
+        <div class="top-actions"><span class="date" id="today"></span><a class="icon-button" href="#tareas" aria-label="Próximas actividades" data-icon="bell"></a><a class="avatar top-avatar" href="#perfil" aria-label="Mi perfil" id="top-initials">U</a></div>
+      </header>
+      <main id="contenido" tabindex="-1">
+        <section id="inicio" data-page aria-labelledby="home-title">
+          <div class="hero">
+            <div class="hero-content"><p class="eyebrow"><span></span> PORTAL ESTUDIANTIL</p><h1 id="home-title" tabindex="-1">Hola, <span id="greeting">estudiante</span>.</h1><p>Organiza tu semana y sigue avanzando hacia tus metas académicas.</p><a class="button red" href="#horarios">Ver mi horario</a></div>
+          </div>
+          <div class="metrics" id="metrics"></div>
+          <div class="dashboard-grid">
+            <section class="panel shortcuts"><h2>Accesos rápidos</h2><div class="shortcut-grid" id="shortcuts"></div></section>
+            <section class="panel day-plan"><div class="section-head"><h2>Horario de ejemplo</h2><a href="#horarios">Ver semana</a></div><div id="today-classes"></div></section>
+            <section class="panel upcoming"><div class="section-head"><h2>Próximas actividades</h2><a href="#tareas">Ver tareas</a></div><div id="upcoming"></div></section>
+            <section class="panel weekly"><div class="section-head"><h2>Sesiones de esta semana</h2><a href="#estadisticas">Ver actividad</a></div><div id="home-chart"></div></section>
+          </div>
+        </section>
+        <section id="horarios" data-page hidden><h1 tabindex="-1">Horarios</h1><p class="subtitle">Semana de ejemplo del ciclo académico.</p><div id="days" class="tabs" aria-label="Día de clase"></div><div class="panel" id="classes"></div></section>
+        <section id="tareas" data-page hidden><h1 tabindex="-1">Mis tareas</h1><p class="subtitle">Organiza tus entregas y marca lo que ya completaste.</p><form id="task-form" class="panel entry"><label>Tarea<input name="title" required maxlength="80" placeholder="Nombre de la tarea"></label><label>Fecha de entrega<input name="date" type="date" required></label><button class="button red">Añadir tarea</button></form><div class="panel list-panel" id="task-list"></div></section>
+        <section id="temporizador" data-page hidden><h1 tabindex="-1">Temporizador</h1><p class="subtitle">Reserva un bloque de tiempo para concentrarte.</p><div class="timer panel"><label>Duración de estudio<select id="duration"><option value="15">15 minutos</option><option value="25" selected>25 minutos</option><option value="45">45 minutos</option></select></label><div class="clock" id="clock"><span id="time">25:00</span></div><p id="timer-status" role="status">Sesión de estudio</p><div class="timer-actions"><button id="start" class="button red">Iniciar</button><button id="reset" class="button outline">Reiniciar</button></div></div></section>
+        <section id="objetivos" data-page hidden><h1 tabindex="-1">Objetivos</h1><p class="subtitle">Define tus metas y actualiza tu progreso.</p><form id="goal-form" class="panel entry"><label>Nuevo objetivo<input name="title" required maxlength="80" placeholder="¿Qué quieres lograr?"></label><button class="button red">Crear objetivo</button></form><div class="panel list-panel" id="goal-list"></div></section>
+        <section id="estadisticas" data-page hidden><h1 tabindex="-1">Estadísticas</h1><p class="subtitle">Consulta las sesiones completas que registraste con el temporizador.</p><div class="tabs" id="periods" aria-label="Período"></div><div class="metrics" id="stats-metrics"></div><div class="panel"><h2 id="chart-title">Sesiones de esta semana</h2><div id="stats-chart"></div></div></section>
+        <section id="perfil" data-page hidden>
+          <div id="profile-view" hidden><h1 tabindex="-1">Mi perfil</h1><p class="subtitle">Gestiona tu cuenta de demostración.</p><div class="panel profile-panel"><strong id="profile-name"></strong><p id="profile-email"></p><hr><label class="check"><input type="checkbox" id="theme"> Modo oscuro</label><p class="subtitle">Las cuentas y los datos se guardan en este navegador.</p><button id="logout" class="button outline">Cerrar sesión</button></div></div>
+          <div id="auth-view" class="auth">
+            <div class="auth-image"><p>Universidad Autónoma de Ica</p><strong>Tu espacio para estudiar.</strong></div>
+            <div class="auth-content">
+              <h1 id="auth-title" tabindex="-1">Iniciar sesión</h1>
+              <p class="subtitle">Demostración académica. Usa un correo y una contraseña de prueba.</p>
+              <form id="auth-form">
+                <label id="name-field" hidden>Nombre<input name="name" autocomplete="name" maxlength="45"></label>
+                <label>Correo de prueba<input name="email" type="email" autocomplete="username" required maxlength="120" placeholder="estudiante@ejemplo.com"></label>
+                <label>Contraseña de prueba<input name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="120" placeholder="Al menos 8 caracteres"></label>
+                <button class="button red" id="sign-in">Ingresar</button>
+                <p class="error" id="auth-error" role="alert"></p>
+              </form>
+              <p class="auth-switch"><span id="auth-prompt">¿Todavía no tienes cuenta?</span> <button class="text-button" id="switch-auth">Regístrate</button></p>
+              <a class="demo-link" href="#inicio">Volver al panel de demostración</a>
+            </div>
+          </div>
+        </section>
+        <footer>Mi Campus · Prototipo académico independiente</footer>
+      </main>
+    </div>
+  </div>
+  <nav id="mobile-menu" class="bottom-nav" aria-label="Navegación móvil"></nav>
+</body>
+</html>

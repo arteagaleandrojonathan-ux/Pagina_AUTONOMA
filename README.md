@@ -1,0 +1,14 @@
+# Mi Campus · Autónoma de Ica
+
+Prototipo académico independiente en HTML, CSS y JavaScript. Abre `index.html` en Chrome o Edge para probarlo y la carpeta completa en Sublime Text para editarlo.
+
+- `index.html` contiene las pantallas y los formularios.
+- `assets/estilos.css` define el diseño de escritorio y móvil.
+- `assets/app.js` controla la navegación, el registro, las tareas, el temporizador y las estadísticas.
+- `assets/` también contiene las imágenes descargadas.
+
+El inicio permite explorar datos de ejemplo. En **Mi perfil → Regístrate** puedes crear una cuenta local con un correo y una contraseña de prueba. Las tareas, metas y sesiones se guardan por cuenta en el navegador donde se crearon. Para probarlo mediante un servidor local, ejecuta `python -m http.server 8000` dentro de esta carpeta y abre `http://localhost:8000`.
+
+## Imágenes
+
+El logotipo y las fotografías son recursos de la Universidad Autónoma de Ica. [Fotografía del campus](https://uai-website.webflow.io/responsabilidad-social-universitaria) · [Logotipo y fotografía de estudiantes](https://uai-website.webflow.io/la-universidad/nuestro-campus)

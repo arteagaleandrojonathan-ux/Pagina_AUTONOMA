@@ -9,7 +9,34 @@
 </head>
 <body>
   <a class="skip" href="#contenido">Saltar al contenido</a>
-  <div class="layout">
+  <main id="entrada" class="entry-shell" tabindex="-1">
+    <section id="bienvenida" class="welcome" aria-labelledby="welcome-title">
+      <img class="welcome-logo" src="assets/logo.svg" alt="Universidad Autónoma de Ica" width="240" height="70">
+      <div class="welcome-content">
+        <h1 id="welcome-title" tabindex="-1">Tu futuro,<br>nuestra prioridad</h1>
+        <button class="button red welcome-button" id="begin" type="button">Comenzar</button>
+      </div>
+    </section>
+    <section id="auth-view" class="auth" aria-labelledby="auth-title" hidden>
+      <div class="auth-content">
+        <button class="text-button auth-back" id="back-welcome" type="button">Volver a portada</button>
+        <img class="auth-logo" src="assets/logo.svg" alt="Universidad Autónoma de Ica" width="190" height="55">
+        <h1 id="auth-title" tabindex="-1">Iniciar sesión</h1>
+        <p class="subtitle">Accede a tu cuenta de Mi Campus.</p>
+        <form id="auth-form">
+          <label id="name-field" hidden>Nombre<input name="name" autocomplete="name" maxlength="45"></label>
+          <label>Correo de prueba<input name="email" type="email" autocomplete="username" required maxlength="120" placeholder="estudiante@ejemplo.com"></label>
+          <label>Contraseña de prueba<input name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="120" placeholder="Al menos 8 caracteres"></label>
+          <button class="button red" id="sign-in">Ingresar</button>
+          <p class="error" id="auth-error" role="alert"></p>
+          <p class="auth-notice" id="auth-notice" role="status"></p>
+        </form>
+        <p class="auth-switch"><span id="auth-prompt">¿No tienes cuenta?</span> <button class="text-button" id="switch-auth" type="button">Regístrate</button></p>
+        <p class="auth-note">Prototipo académico · Cuenta local de prueba</p>
+      </div>
+    </section>
+  </main>
+  <div class="layout" hidden>
     <aside class="sidebar">
       <a class="logo" href="#inicio"><img src="assets/logo.svg" alt="Universidad Autónoma de Ica" width="190" height="55"></a>
       <nav id="menu" aria-label="Navegación principal"></nav>
@@ -41,27 +68,11 @@
         <section id="estadisticas" data-page hidden><h1 tabindex="-1">Estadísticas</h1><p class="subtitle">Consulta las sesiones completas que registraste con el temporizador.</p><div class="tabs" id="periods" aria-label="Período"></div><div class="metrics" id="stats-metrics"></div><div class="panel"><h2 id="chart-title">Sesiones de esta semana</h2><div id="stats-chart"></div></div></section>
         <section id="perfil" data-page hidden>
           <div id="profile-view" hidden><h1 tabindex="-1">Mi perfil</h1><p class="subtitle">Gestiona tu cuenta de demostración.</p><div class="panel profile-panel"><strong id="profile-name"></strong><p id="profile-email"></p><hr><label class="check"><input type="checkbox" id="theme"> Modo oscuro</label><p class="subtitle">Las cuentas y los datos se guardan en este navegador.</p><button id="logout" class="button outline">Cerrar sesión</button></div></div>
-          <div id="auth-view" class="auth">
-            <div class="auth-image"><p>Universidad Autónoma de Ica</p><strong>Tu espacio para estudiar.</strong></div>
-            <div class="auth-content">
-              <h1 id="auth-title" tabindex="-1">Iniciar sesión</h1>
-              <p class="subtitle">Demostración académica. Usa un correo y una contraseña de prueba.</p>
-              <form id="auth-form">
-                <label id="name-field" hidden>Nombre<input name="name" autocomplete="name" maxlength="45"></label>
-                <label>Correo de prueba<input name="email" type="email" autocomplete="username" required maxlength="120" placeholder="estudiante@ejemplo.com"></label>
-                <label>Contraseña de prueba<input name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="120" placeholder="Al menos 8 caracteres"></label>
-                <button class="button red" id="sign-in">Ingresar</button>
-                <p class="error" id="auth-error" role="alert"></p>
-              </form>
-              <p class="auth-switch"><span id="auth-prompt">¿Todavía no tienes cuenta?</span> <button class="text-button" id="switch-auth">Regístrate</button></p>
-              <a class="demo-link" href="#inicio">Volver al panel de demostración</a>
-            </div>
-          </div>
         </section>
         <footer>Mi Campus · Prototipo académico independiente</footer>
       </main>
     </div>
   </div>
-  <nav id="mobile-menu" class="bottom-nav" aria-label="Navegación móvil"></nav>
+  <nav id="mobile-menu" class="bottom-nav" aria-label="Navegación móvil" hidden></nav>
 </body>
 </html>

@@ -61,28 +61,27 @@ function read(key, fallback) {
 function write(key, value) {
   localStorage.setItem('uai.' + key, JSON.stringify(value));
 }
-function seed(isDemo) {
+function seed() {
   const tasks = [
     {id:'task-1',title:'Examen de Matemática',date:addDays(today,1),done:false},
     {id:'task-2',title:'Entrega de composición visual',date:addDays(today,3),done:false}
   ];
   const goals = [
-    {id:'goal-1',title:'Completar las entregas del ciclo',progress:isDemo ? 70 : 0},
-    {id:'goal-2',title:'Estudiar con regularidad',progress:isDemo ? 40 : 0}
+    {id:'goal-1',title:'Completar las entregas del ciclo',progress:0},
+    {id:'goal-2',title:'Estudiar con regularidad',progress:0}
   ];
-  const sessions = isDemo ? [2,3,2,2,4,1,2].slice(0,weekday + 1).flatMap((count, day) =>
-    Array.from({length:count}, () => ({date:addDays(today,day - weekday),minutes:25}))) : [];
-  return {tasks,goals,sessions,dark:false};
+  return {tasks,goals,sessions:[],dark:false};
 }
 
 let accounts = read('accounts', {});
 let email = sessionStorage.getItem('uai.session') || '';
 if (!Object.hasOwn(accounts,email)) email = '';
-let state = read('data.' + email,seed(!email));
+let state = email ? read('data.' + email,seed()) : null;
 let selectedDay = weekday;
 let selectedPeriod = 'Semana';
 let registering = false;
 let activePage = '';
+let accessStarted = false;
 
 function save() { write('data.' + email,state); }
 
@@ -355,7 +354,6 @@ function renderAccount() {
   $('#profile-name').textContent = name;
   $('#profile-email').textContent = email;
   $('#profile-view').hidden = !account;
-  $('#auth-view').hidden = Boolean(account);
   $('#theme').checked = state.dark;
   document.documentElement.toggleAttribute('data-dark',state.dark);
 }
@@ -374,10 +372,24 @@ function updateAuthForm() {
   form.elements.password.autocomplete = registering ? 'new-password' : 'current-password';
   $('#auth-title').textContent = registering ? 'Crear cuenta' : 'Iniciar sesión';
   $('#sign-in').textContent = registering ? 'Registrarme' : 'Ingresar';
-  $('#auth-prompt').textContent = registering ? '¿Ya tienes una cuenta?' : '¿Todavía no tienes cuenta?';
+  $('#auth-prompt').textContent = registering ? '¿Ya tienes una cuenta?' : '¿No tienes cuenta?';
   $('#switch-auth').textContent = registering ? 'Inicia sesión' : 'Regístrate';
   $('#auth-error').textContent = '';
+  $('#auth-notice').textContent = '';
 }
+$('#begin').addEventListener('click', () => {
+  accessStarted = true;
+  location.hash = 'acceso';
+  showPage(true);
+});
+$('#back-welcome').addEventListener('click', () => {
+  accessStarted = false;
+  registering = false;
+  $('#auth-form').reset();
+  updateAuthForm();
+  location.hash = 'bienvenida';
+  showPage(true);
+});
 $('#switch-auth').addEventListener('click', () => {
   registering = !registering;
   updateAuthForm();
@@ -392,6 +404,7 @@ $('#auth-form').addEventListener('submit', async event => {
   const error = $('#auth-error');
   const create = registering;
   error.textContent = '';
+  $('#auth-notice').textContent = '';
   $('#sign-in').disabled = true;
   $('#switch-auth').disabled = true;
   try {
@@ -406,6 +419,12 @@ $('#auth-form').addEventListener('submit', async event => {
       if (Object.hasOwn(accounts,address)) { error.textContent = 'Ya hay una cuenta con ese correo en este navegador.'; return; }
       accounts[address] = {name,salt,digest};
       write('accounts',accounts);
+      registering = false;
+      updateAuthForm();
+      form.elements.password.value = '';
+      $('#auth-notice').textContent = 'Cuenta creada. Ingresa tu contraseña para iniciar sesión.';
+      form.elements.password.focus();
+      return;
     } else {
       const account = Object.hasOwn(accounts,address) ? accounts[address] : null;
       if (!account || account.digest !== await passwordDigest(password,account.salt)) {
@@ -415,7 +434,7 @@ $('#auth-form').addEventListener('submit', async event => {
     }
     sessionStorage.setItem('uai.session',address);
     email = address;
-    state = read('data.' + email,seed(false));
+    state = read('data.' + email,seed());
     form.reset();
     registering = false;
     updateAuthForm();
@@ -431,9 +450,11 @@ $('#auth-form').addEventListener('submit', async event => {
 $('#logout').addEventListener('click', () => {
   sessionStorage.removeItem('uai.session');
   email = '';
-  state = read('data.',seed(true));
-  refresh();
-  $('#auth-title').focus();
+  state = null;
+  resetTimer();
+  accessStarted = false;
+  location.hash = 'bienvenida';
+  showPage(true);
 });
 $('#theme').addEventListener('change', () => {
   state.dark = $('#theme').checked;
@@ -442,9 +463,20 @@ $('#theme').addEventListener('change', () => {
 });
 
 function showPage(focus = false) {
-  const route = menu.find(([page]) => '#' + page === location.hash) || menu[0];
+  const hash = location.hash;
+  const privateRoute = email && menu.find(([page]) => '#' + page === hash);
+  const route = privateRoute || (accessStarted && hash === '#acceso'
+    ? ['acceso','Iniciar sesión'] : ['bienvenida','Bienvenida']);
   if (activePage === route[0]) return;
   activePage = route[0];
+  const inside = Boolean(privateRoute);
+  $('.layout').hidden = !inside;
+  $('#mobile-menu').hidden = !inside;
+  $('#entrada').hidden = inside;
+  $('#bienvenida').hidden = activePage !== 'bienvenida';
+  $('#auth-view').hidden = activePage !== 'acceso';
+  document.documentElement.toggleAttribute('data-dark',inside && state.dark);
+  $('.skip').href = inside ? '#contenido' : '#entrada';
   for (const element of document.querySelectorAll('[data-page]')) element.hidden = element.id !== activePage;
   for (const link of document.querySelectorAll('.nav-link')) {
     if (link.hash === '#' + activePage) link.setAttribute('aria-current','page');
@@ -453,12 +485,16 @@ function showPage(focus = false) {
   $('#breadcrumb').textContent = route[1];
   document.title = route[1] + ' | Mi Campus';
   if (focus) {
-    const heading = [...document.querySelectorAll('#' + activePage + ' h1')].find(item => !item.closest('[hidden]'));
+    const scope = activePage === 'acceso' ? $('#auth-view') : document.getElementById(activePage);
+    const heading = scope.querySelector('h1');
     heading?.focus({preventScroll:true});
     window.scrollTo(0,0);
   }
 }
-$('.skip').addEventListener('click',event => { event.preventDefault(); $('#contenido').focus(); });
+$('.skip').addEventListener('click',event => {
+  event.preventDefault();
+  $(event.currentTarget.hash).focus();
+});
 window.addEventListener('hashchange', () => showPage(true));
-refresh();
+if (email) refresh();
 showPage();

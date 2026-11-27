@@ -7,7 +7,7 @@ Prototipo académico independiente en HTML, CSS y JavaScript. Abre `index.html` 
 - `assets/app.js` controla la navegación, el registro, las tareas, el temporizador y las estadísticas.
 - `assets/` también contiene las imágenes descargadas.
 
-El inicio permite explorar datos de ejemplo. En **Mi perfil → Regístrate** puedes crear una cuenta local con un correo y una contraseña de prueba. Las tareas, metas y sesiones se guardan por cuenta en el navegador donde se crearon. Para probarlo mediante un servidor local, ejecuta `python -m http.server 8000` dentro de esta carpeta y abre `http://localhost:8000`.
+La portada abre primero. Pulsa **Comenzar → Regístrate** para crear una cuenta local con un correo y una contraseña de prueba. Luego inicia sesión para abrir el panel. Las tareas, metas y sesiones se guardan por cuenta en el navegador donde se crearon. Para probarlo mediante un servidor local, ejecuta `python -m http.server 8000` dentro de esta carpeta y abre `http://localhost:8000`.
 
 ## Imágenes
 

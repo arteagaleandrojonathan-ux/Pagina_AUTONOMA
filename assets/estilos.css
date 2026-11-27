@@ -78,6 +78,11 @@ main>section{min-height:65vh}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .tabs button{color:var(--ink);background:var(--surface);border:1px solid var(--edge);border-radius:8px;padding:9px 15px;min-height:44px;font-weight:650}
 .tabs button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.schedule-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:17px}
+.schedule-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.schedule-filters label,.schedule-filters select,.schedule-filters input{min-width:0}
+.schedule-count{margin:12px 0;color:var(--muted);font-size:.875rem}
+.schedule-more{margin-top:12px}
 .entry{display:flex;align-items:flex-end;gap:12px;margin-bottom:16px}
 .entry label:first-child{flex:1}
 label{display:block;font-weight:650}
@@ -165,6 +170,9 @@ footer{color:var(--muted);font-size:.875rem;padding:24px 0}
   .section-head{flex-wrap:wrap}
   .topbar{padding-inline:14px}
   .top-actions{gap:8px}
+  .schedule-filters{grid-template-columns:minmax(0,1fr)}
+  #classes .row{display:grid;grid-template-columns:42px minmax(0,1fr);gap:7px 10px}
+  #classes .row-time{grid-column:2;text-align:left;font-weight:650}
 }
 @media(max-width:520px){
   .entry-shell{padding:0}

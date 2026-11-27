@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mi Campus | Autónoma de Ica</title>
   <link rel="stylesheet" href="assets/estilos.css">
-  <script src="assets/app.js" defer></script>
+  <script src="assets/horarios-uai.js?v=2026-1" defer></script>
+  <script src="assets/app.js?v=horarios-uai" defer></script>
 </head>
 <body>
   <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -56,12 +57,28 @@
           <div class="metrics" id="metrics"></div>
           <div class="dashboard-grid">
             <section class="panel shortcuts"><h2>Accesos rápidos</h2><div class="shortcut-grid" id="shortcuts"></div></section>
-            <section class="panel day-plan"><div class="section-head"><h2>Horario de ejemplo</h2><a href="#horarios">Ver semana</a></div><div id="today-classes"></div></section>
+            <section class="panel day-plan"><div class="section-head"><h2>Clases UAI · 2026-1</h2><a href="#horarios">Explorar horarios</a></div><div id="today-classes"></div></section>
             <section class="panel upcoming"><div class="section-head"><h2>Próximas actividades</h2><a href="#tareas">Ver tareas</a></div><div id="upcoming"></div></section>
             <section class="panel weekly"><div class="section-head"><h2>Sesiones de esta semana</h2><a href="#estadisticas">Ver actividad</a></div><div id="home-chart"></div></section>
           </div>
         </section>
-        <section id="horarios" data-page hidden><h1 tabindex="-1">Horarios</h1><p class="subtitle">Semana de ejemplo del ciclo académico.</p><div id="days" class="tabs" aria-label="Día de clase"></div><div class="panel" id="classes"></div></section>
+        <section id="horarios" data-page hidden>
+          <h1 tabindex="-1">Horarios y cursos UAI</h1>
+          <p class="subtitle">Consulta los registros del tablero de movilidad de la Universidad Autónoma de Ica del semestre 2026-1. Para ver tu horario vigente, consulta la intranet oficial.</p>
+          <div class="schedule-links">
+            <a class="button outline" href="https://intranet.autonomadeica.edu.pe/">Horario vigente en la intranet</a>
+            <a class="button outline" href="https://portal.autonomadeica.edu.pe/">Oferta académica UAI</a>
+          </div>
+          <div id="days" class="tabs" aria-label="Día de clase"></div>
+          <div class="panel schedule-filters" aria-label="Filtros de horarios">
+            <label>Sede<select id="schedule-campus"><option value="">Todas las sedes</option></select></label>
+            <label>Carrera<select id="schedule-program"><option value="">Todas las carreras</option></select></label>
+            <label>Buscar curso<input id="schedule-course" type="search" maxlength="80" placeholder="Ej. Cálculo"></label>
+          </div>
+          <p class="schedule-count" id="schedule-count" role="status"></p>
+          <div class="panel" id="classes"></div>
+          <button id="more-classes" class="button outline schedule-more" type="button" hidden>Ver más horarios</button>
+        </section>
         <section id="tareas" data-page hidden><h1 tabindex="-1">Mis tareas</h1><p class="subtitle">Organiza tus entregas y marca lo que ya completaste.</p><form id="task-form" class="panel entry"><label>Tarea<input name="title" required maxlength="80" placeholder="Nombre de la tarea"></label><label>Fecha de entrega<input name="date" type="date" required></label><button class="button red">Añadir tarea</button></form><div class="panel list-panel" id="task-list"></div></section>
         <section id="temporizador" data-page hidden><h1 tabindex="-1">Temporizador</h1><p class="subtitle">Reserva un bloque de tiempo para concentrarte.</p><div class="timer panel"><label>Duración de estudio<select id="duration"><option value="15">15 minutos</option><option value="25" selected>25 minutos</option><option value="45">45 minutos</option></select></label><div class="clock" id="clock"><span id="time">25:00</span></div><p id="timer-status" role="status">Sesión de estudio</p><div class="timer-actions"><button id="start" class="button red">Iniciar</button><button id="reset" class="button outline">Reiniciar</button></div></div></section>
         <section id="objetivos" data-page hidden><h1 tabindex="-1">Objetivos</h1><p class="subtitle">Define tus metas y actualiza tu progreso.</p><form id="goal-form" class="panel entry"><label>Nuevo objetivo<input name="title" required maxlength="80" placeholder="¿Qué quieres lograr?"></label><button class="button red">Crear objetivo</button></form><div class="panel list-panel" id="goal-list"></div></section>

@@ -44,15 +44,23 @@ const addDays = (key, count) => {
 };
 $('#today').textContent = new Intl.DateTimeFormat('es-PE',{dateStyle:'long',timeZone:'America/Lima'}).format(new Date());
 
-const schedule = [
-  [['08:00','10:00','Diseño gráfico','Aula 201'],['10:00','12:00','Comunicación audiovisual','Aula 205'],['14:00','16:00','Inglés técnico','Aula 301'],['16:00','18:00','Modelado 3D','Laboratorio 303']],
-  [['09:00','11:00','Tipografía','Aula 202'],['13:00','15:00','Fotografía digital','Laboratorio 102']],
-  [['08:00','10:00','Diseño gráfico','Aula 201'],['11:00','13:00','Inglés técnico','Aula 301']],
-  [['09:00','11:00','Comunicación audiovisual','Aula 205'],['14:00','16:00','Modelado 3D','Laboratorio 303']],
-  [['08:00','10:00','Tipografía','Aula 202'],['10:00','12:00','Fotografía digital','Laboratorio 102']],
-  [['09:00','11:00','Taller de proyectos','Aula 206']],
-  []
-];
+const schedule = typeof horariosUai === 'undefined' ? [] : horariosUai;
+const scheduleDays = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const campusFilter = $('#schedule-campus');
+const programFilter = $('#schedule-program');
+const courseFilter = $('#schedule-course');
+const moreClasses = $('#more-classes');
+const pageSize = 24;
+let visibleClasses = pageSize;
+
+for (const [select,index] of [[campusFilter,1],[programFilter,2]]) {
+  const options = [...new Set(schedule.map(record => record[index]))].sort((a,b) => a.localeCompare(b,'es'));
+  for (const name of options) select.add(new Option(name,name));
+}
+
+function searchKey(value) {
+  return value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').trim();
+}
 
 function read(key, fallback) {
   try { return JSON.parse(localStorage.getItem('uai.' + key)) ?? fallback; }
@@ -107,13 +115,12 @@ function empty(container,message) {
   container.append(element);
 }
 
-function renderClasses(container,index,limit) {
+function renderClasses(container,items) {
   container.replaceChildren();
-  const items = schedule[index];
-  if (!items.length) empty(container,'Sin clases para este día.');
-  items.slice(0,limit).forEach(([from,to,title,room],i) => {
-    container.append(row(['book','calendar','chart','goal'][i],['','amber','purple','mint'][i],title,room,from + '–' + to));
-  });
+  for (const [,campus,program,title,section,mode,from,to] of items) {
+    const details = [program,campus,section,mode].filter(Boolean).join(' · ');
+    container.append(row('book',mode.includes('VIRTUAL') ? 'purple' : '',title,details,from + '–' + to));
+  }
 }
 
 function renderTabs(container, options, selected, onSelect) {
@@ -132,9 +139,44 @@ function renderTabs(container, options, selected, onSelect) {
 }
 
 function renderSchedule() {
-  renderTabs($('#days'),days,days[selectedDay],index => { selectedDay = index; renderSchedule(); });
-  renderClasses($('#classes'),selectedDay,Infinity);
+  const query = searchKey(courseFilter.value);
+  const matches = schedule.filter(([day,campus,program,title]) =>
+    day === selectedDay && (!campusFilter.value || campus === campusFilter.value) &&
+    (!programFilter.value || program === programFilter.value) && searchKey(title).includes(query)
+  );
+  const displayed = matches.slice(0,visibleClasses);
+  const list = $('#classes');
+  renderClasses(list,displayed);
+  if (!matches.length) empty(list,schedule.length ? 'No hay clases registradas con esos filtros para este día.' : 'No se pudo cargar el listado académico.');
+  $('#schedule-count').textContent = matches.length
+    ? scheduleDays[selectedDay] + ' · ' + displayed.length + ' de ' + matches.length + ' registros'
+    : scheduleDays[selectedDay] + ' · 0 registros';
+  moreClasses.hidden = displayed.length >= matches.length;
 }
+
+function selectScheduleDay(index) {
+  selectedDay = index;
+  visibleClasses = pageSize;
+  renderTabs($('#days'),scheduleDays,scheduleDays[index],selectScheduleDay);
+  renderSchedule();
+}
+
+for (const filter of [campusFilter,programFilter,courseFilter]) {
+  filter.addEventListener(filter === courseFilter ? 'input' : 'change', () => {
+    visibleClasses = pageSize;
+    renderSchedule();
+  });
+}
+moreClasses.addEventListener('click', () => {
+  const nextRow = visibleClasses;
+  visibleClasses += pageSize;
+  renderSchedule();
+  const firstNew = $('#classes').children[nextRow];
+  if (firstNew) {
+    firstNew.tabIndex = -1;
+    firstNew.focus();
+  }
+});
 
 function pendingTasks() {
   return state.tasks.filter(task => !task.done).sort((a,b) => a.date.localeCompare(b.date));
@@ -257,8 +299,9 @@ function renderStats() {
   chart($('#stats-chart'),picked.labels,picked.counts);
 }
 
-const planDay = schedule[weekday].length ? weekday : 0;
-renderClasses($('#today-classes'),planDay,3);
+const preview = $('#today-classes');
+renderClasses(preview,schedule.filter(record => record[0] === weekday).slice(0,3));
+if (!preview.children.length) empty(preview,'No hay registros para este día en el período publicado.');
 $('#task-form').elements.date.value = today;
 $('#task-form').addEventListener('submit', event => {
   event.preventDefault();
@@ -359,7 +402,7 @@ function renderAccount() {
 }
 function refresh() {
   renderAccount();
-  renderSchedule();
+  selectScheduleDay(selectedDay);
   renderTasks();
   renderGoals();
   renderStats();
